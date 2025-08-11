@@ -7,8 +7,9 @@ sap.ui.define([
     "sap/m/Switch",
     "sap/m/MessageBox",
     "sap/ui/comp/smartvariants/PersonalizableInfo",
-    "sap/ui/core/BusyIndicator"
-], (Controller, Dialog, Label, Button, Input, Switch, MessageBox, PersonalizableInfo, BusyIndicator) => {
+    "sap/ui/core/BusyIndicator",
+    "com/xcaret/recepcionarticulos/utils/Services",
+], (Controller, Dialog, Label, Button, Input, Switch, MessageBox, PersonalizableInfo, BusyIndicator, Services) => {
     "use strict";
     var vInitialDate, vFinalDate, currentDate = new Date();
     let sUserID = "DEFAULT_USER", sFName, sLName, sEmail;
@@ -18,6 +19,7 @@ sap.ui.define([
     var oSkip = 0, oTop = 10;
     var sSelectedTab = "All";
     return Controller.extend("com.xcaret.recepcionarticulos.controller.Main", {
+        /*
         onInit: function () {
 
             var sHost = window.location.hostname;
@@ -35,6 +37,53 @@ sap.ui.define([
             this.getCurrentUserName();
             this.onPutUserInformation();
             this.onCalculateDatesBefore(60);
+            let oModel = new sap.ui.model.json.JSONModel();
+            this.getView().setModel(oModel, "serviceModel");
+            this.multiQuery();
+
+            this.oSmartVariantManagement = this.getView().byId("svm");
+            this.currentVariantJson = "";
+            this.oFilterBar = this.getView().byId("filterbar");
+            let oPersInfo = new PersonalizableInfo({
+                type: "filterBar",
+                keyName: "persistencyKey",
+                control: this.oFilterBar
+            });
+            this.oSmartVariantManagement.addPersonalizableControl(oPersInfo);
+            this.oSmartVariantManagement.initialise(this._onVariantLoad.bind(this), this.oFilterBar);
+            this.oSmartVariantManagement.attachSelect(this._onVariantChange.bind(this));
+
+            this.bIsLoading = false;
+            this.iTotalItems = null;
+            var oEventBus = sap.ui.getCore().getEventBus();
+            sSelectedTab = "All";
+            oEventBus.subscribe("MainChannel", "onInitialMainPage", this.onInitialMainPage, this);
+            //this.onGetGeneralData();
+            BusyIndicator.hide();
+        },
+        */
+        // Nuevo código sesiones
+        onInit: async function () {
+            var sHost = window.location.hostname;
+
+            if (sHost.includes("btpdev")) {
+                host = "https://experiencias-xcaret-parques-s-a-p-i-de-c-v--xc-btpdev-15aca4ac6.cfapps.us10-001.hana.ondemand.com";
+            } else if (sHost.includes("qas-btp")) {
+                host = "https://node.cfapps.us10-001.hana.ondemand.com";
+            } else if (sHost.includes("prd") || sHost.includes("prod")) {
+                host = "";
+            } else if (sHost.includes("-workspaces-")) {
+                host = "https://experiencias-xcaret-parques-s-a-p-i-de-c-v--xc-btpdev-15aca4ac6.cfapps.us10-001.hana.ondemand.com";
+            }
+
+            // --- GESTIÓN DE SESIONES: LIMPIEZA AL INICIAR LA VISTA PRINCIPAL ---
+            await Services.DeleteUserSessions();
+            await Services.DeleteAllSessions();
+
+            this.getCurrentUserName();
+            this.onPutUserInformation();
+            this.onCalculateDatesBefore(60);
+
             let oModel = new sap.ui.model.json.JSONModel();
             this.getView().setModel(oModel, "serviceModel");
             this.multiQuery();
@@ -87,8 +136,21 @@ sap.ui.define([
                 vFinalDate = null;
             }
         },
-
+        /*
         onInitialMainPage: function () {
+            BusyIndicator.hide();
+            oSkip = 0;
+            this.iTotalItems = null;
+            this.bIsLoading = false;
+            let oModel = this.getView().getModel("serviceModel");
+            oModel.setProperty("/generalData", []);
+            this.onGetGeneralData();
+        },
+        */
+        // Nuevo código sesiones
+        onInitialMainPage: async function () {
+            await Services.DeleteUserSessions();
+            await Services.DeleteAllSessions();
             BusyIndicator.hide();
             oSkip = 0;
             this.iTotalItems = null;

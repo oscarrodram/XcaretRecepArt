@@ -6,8 +6,12 @@ sap.ui.define([
     "sap/m/Token",
     "sap/m/MessageBox",
     "sap/ui/core/BusyIndicator",
-    "sap/base/i18n/Localization"
-], (Controller, JSONModel, MessageToast, Fragment, Token, MessageBox, BusyIndicator, Localization) => {
+    "sap/base/i18n/Localization",
+    "com/xcaret/productsheet/utils/Users",
+    "com/xcaret/productsheet/utils/Services",
+    "com/xcaret/productsheet/utils/Json"
+
+], (Controller, JSONModel, MessageToast, Fragment, Token, MessageBox, BusyIndicator, Localization, Users, Services, Json) => {
     "use strict";
     let inputsFields = [];
     let currentDate = new Date();
@@ -78,7 +82,9 @@ sap.ui.define([
                 STATUS_TEXT: "",
                 STATUS_ICON: "",
                 STATUS_STATE: "Success",
-                enabled_d: false
+                enabled_d: false,
+                // Nuevo código sesiones
+                messageStripText: ""
             });
             this.getView().setModel(oGlobalModel, "globalModel");
 
@@ -125,7 +131,7 @@ sap.ui.define([
             var sVn = this.getView().byId("titleName");
             sVn.setText(sNameComplete);
         },
-
+        /*
         _onObjectMatched: function (oEvent) {
             this.bSignAuth = false; //sign
             aUpdateRequerments = [];
@@ -144,6 +150,125 @@ sap.ui.define([
 
             this.sModeUpdate = this.getModeUpdate(sObjectId);
             this.checkSignConfiguration(); //26.06.2025
+            switch (smodeId) {
+                case "r"://Read
+                    //this.byId("switchLOEKZ").setEnabled(false);
+                    //edit
+                    //aDelPos = [];
+                    this._clearMultiInputs();
+                    this._cleanViewFields();
+                    this.getView().byId("idBtnEdit").setVisible(true);
+                    //this.getView().byId("idBtnEdit").setVisible(false);
+                    //this.byId("switchXdifica").setEnabled(false);
+                    //this.byId("switchXdifica").setState(false);
+                    this.byId("IdEINDTDatePicker2").setValue(currentDate.toISOString().split("T")[0]);
+                    this.byId("idBttonReference").setEnabled(false);
+                    this.onEditFields(false, smodeId);
+                    oMultiInputProy.setEnabled(false);
+                    aIdEBELN = [];
+                    aIdEBELN.push(sObjectId);
+                    this.multiQuery();
+                    //this._onQuery("RequirementProject");
+                    this._onQuery("ProgAlmacen");
+                    this._setEnabledEditPos(false);
+                    this.enableFieldsBySign(); //sign
+                    BusyIndicator.hide();
+                    break;
+                case "c"://Copy
+                    this.onGetDetailData(sObjectId);
+                    this.onEditFields(true, smodeId);
+                    this.byId("IdERNAMInput").setValue(sUserName);
+                    this.onAddTotal([]);
+                    BusyIndicator.hide();
+                    break;
+                case "a"://Add
+                    //aDelPos = [];
+                    this._clearMultiInputs();
+                    this._cleanViewFields();
+
+                    //edit
+                    this.getView().byId("idBtnEdit").setVisible(false);
+                    this.byId("switchXdifica").setEnabled(false);
+                    this.byId("switchXdifica").setState(false);
+                    this.byId("idBttonReference").setEnabled(false);
+
+                    //Proyecto
+                    oMultiInputProy.setEnabled(true);
+
+                    let oModelZ = new sap.ui.model.json.JSONModel();
+                    this.getView().setModel(oModelZ, "serviceModel");
+
+                    this.multiQuery();
+                    this.onEditFields(true, smodeId);
+
+                    this.byId("IdEINDTDatePicker").setValue(currentDate.toISOString().split("T")[0]);
+
+                    this.onAddTotal([]);
+                    //////////////////Roles
+                    var oModelRol = this.getView().getModel("serviceModel");
+                    const aCurrentRole = oModelRol.getProperty("/generalRol")
+                    if (aCurrentRole) {
+                        this.validateRol(aCurrentRole);
+                    }
+                    this._setViewProperties();
+                    BusyIndicator.hide();
+                    //////////////////
+                    break;
+                default:
+                    break;
+            }
+        },
+        */
+        // Nuevo código sesiones
+        _onObjectMatched: async function (oEvent) {
+            // --- Tu código existente ---
+            this.bSignAuth = false; //sign
+            aUpdateRequerments = [];
+            sTotalHeader = 0.00;
+            this._scrollToHeader();
+
+            var oTable = this.getView().byId("ItemsTable");
+            oTable.removeSelections(true);
+
+            sObjectId = oEvent.getParameter("arguments").objectId;
+            smodeId = oEvent.getParameter("arguments").mode;
+
+            var oMultiInputProy = this.getView().byId("IdPSPNR");
+            oMultiInputProy.removeAllTokens();
+            sValidateOnBack = false;
+
+            this.sModeUpdate = this.getModeUpdate(sObjectId);
+            this.checkSignConfiguration(); //26.06.2025
+
+            // --------- GESTIÓN DE SESIÓN: BLOQUEO ---------
+            if (smodeId === "r" && sObjectId !== "New") {
+                // 1. Consultar si el documento está bloqueado por otro usuario
+                const sessionBlocked = await Services.GetSession(this, sObjectId);
+                const oGlobalModel = this.getView().getModel("globalModel");
+
+                if (sessionBlocked) {
+                    // 2. Si está bloqueado, deshabilita edición y muestra mensaje
+                    oGlobalModel.setProperty("/enabled", false);
+
+                    // Obtén info del usuario que bloquea desde el modelo serviceModel
+                    const oSession = this.getView().getModel("serviceModel").getProperty("/Session") || {};
+                    const userText = oSession.ERNAM || "otro usuario";
+                    oGlobalModel.setProperty(
+                        "/messageStripText",
+                        oBuni18n.getText("I_F_Blocked", [userText])
+                        // O puedes usar: `Bloqueado por ${userText}`
+                    );
+                } else {
+                    // Si NO está bloqueado, oculta mensaje y sigue flujo normal
+                    oGlobalModel.setProperty("/enabled", false); // solo lectura
+                    oGlobalModel.setProperty("/messageStripText", "");
+                }
+            } else {
+                // Si es modo creación/copia, flujo normal y oculta mensaje
+                const oGlobalModel = this.getView().getModel("globalModel");
+                oGlobalModel.setProperty("/messageStripText", "");
+            }
+
             switch (smodeId) {
                 case "r"://Read
                     //this.byId("switchLOEKZ").setEnabled(false);
@@ -1787,7 +1912,7 @@ sap.ui.define([
         },
 
         ////////////////////////////////////////////////Begin functionlaity buttons//////////////////////////////////////
-
+        /*
         onEditFieldsBtn: function (oEvent) {
             var bXdifica = this._getXdificaIndicator();
             this.onEditFields(true);
@@ -1799,7 +1924,43 @@ sap.ui.define([
             var smg1 = oBuni18n.getText("EDIT_MSG");
             sap.m.MessageToast.show(smg1);
         },
+        */
+        // Nuevo código sesiones
+        onEditFieldsBtn: async function (oEvent) {
+            var oGlobalModel = this.getView().getModel("globalModel");
+            var oServiceModel = this.getView().getModel("serviceModel");
+            var oBuni18n = this.getOwnerComponent().getModel("i18n").getResourceBundle();
 
+            // Intenta crear la sesión/lock
+            const sessionCreated = await Services.PostSession(this, Json.CreateSession(this));
+            if (sessionCreated && sessionCreated.length > 0) {
+                // Lock exitoso: permite edición y comienza a renovar lock
+                if (this._sessionInterval) {
+                    clearInterval(this._sessionInterval);
+                    this._sessionInterval = null;
+                }
+                this._sessionInterval = setInterval(async () => {
+                    await Services.UpdateSession(this, Json.UpdateSession(this));
+                }, 60000);
+
+                var bXdifica = this._getXdificaIndicator ? this._getXdificaIndicator() : false;
+                this.onEditFields(true, smodeId);
+                this.byId("idBttonReference").setEnabled(true);
+                oGlobalModel.setProperty("/xdifica", bXdifica);
+                oGlobalModel.setProperty("/messageStripText", ""); // Limpia mensaje de bloqueo
+                var smg1 = oBuni18n.getText("EDIT_MSG");
+                sap.m.MessageToast.show(smg1);
+            } else {
+                // Lock fallido: muestra mensaje y NO habilita edición
+                const oSession = oServiceModel.getProperty("/Session") || {};
+                const userText = oSession.ERNAM || "otro usuario";
+                oGlobalModel.setProperty(
+                    "/messageStripText",
+                    oBuni18n.getText("I_F_Blocked", [userText])
+                );
+                this.onEditFields(false, smodeId);
+            }
+        },
         _getXdificaIndicator: function () {
             //XDIFICA ROL
             var bValidXdifica = false;
@@ -1987,7 +2148,7 @@ sap.ui.define([
             oModel.refresh();
             return bReturn;
         },
-
+        /*
         _postItems: async function (oEvent) {
             var that = this;
             const oModel = this.getView().getModel("serviceModel");
@@ -2056,8 +2217,80 @@ sap.ui.define([
                 this._update(oEvent);
             }
         },
+        */
+        _postItems: async function (oEvent) {
+            var that = this;
+            const oModel = this.getView().getModel("serviceModel");
+            aJsonCreate = oModel.getProperty("/ScheduleLine");
+            if (this.sModeUpdate === "c") {
+                sValidateOnBack = true;
+                var nsUrol = host + "/Ranges/query";
+                var oResponse = this.getDataRangesSynchronously(nsUrol);
+                var sMBLRN = "";
+                if (oResponse) {
+                    var oResult = oResponse.find(objectype => objectype.OBJECT === "RECEPALM");
+                    if (Number(oResult['COUNT']) === 0) {
+                        idProgAlmacen = Number(oResult['FROMNUMBER']);
+                    } else {
+                        idProgAlmacen = Number(oResult['COUNT']) + 1;
+                    }
+                    if (idProgAlmacen > Number(oResult['TONUMBER'])) {
+                        MessageToast.show(oI18n.getResourceBundle().getText("rangeFinish"));
+                        return;
+                    }
+                    sMBLRN = idProgAlmacen;
+                }
 
+                var oPayload = this._getPayload(sMBLRN);
 
+                let response = await fetch(host + `/MaterialDocument`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oPayload)
+                });
+                let responseData = await response.json();
+                if (!response.ok) {
+                    sap.ui.core.BusyIndicator.hide();
+                    MessageBox.error(responseData.error);
+                    return responseData;
+                }
+                if (response.status === 200) {
+                    sap.ui.core.BusyIndicator.hide();
+                    var oSUrl = host + "/Ranges/update/RECEPALM";
+                    const oSData = { COUNT: idProgAlmacen };
+                    this.updateDataCountRanges(oSUrl, oSData);
+                    this.updateScheduleLineQuantity();
+                    this.onUploadPhotos(sMBLRN); //upload images
+                    this.onDeletePhotos(); //delete
+
+                    // ----------- Limpia sesión y lock aquí -----------
+                    try {
+                        if (this._sessionInterval) {
+                            clearInterval(this._sessionInterval);
+                            this._sessionInterval = null;
+                        }
+                        await Services.DeleteSession(sMBLRN); // sMBLRN es el nuevo ID creado
+                    } catch (e) {
+                        // puedes loguear si lo deseas
+                    }
+                    // ----------- Fin limpieza sesión -----------
+
+                    var smg1 = oBuni18n.getText("msUpdated");
+                    smg1 = smg1 + " " + idProgAlmacen;
+                    MessageBox.success(smg1, {
+                        onClose: function () {
+                            that.onCancelEdit();
+                        }
+                    });
+                }
+
+                return responseData;
+            } else if (smodeId === "r" || smodeId === "c") {
+                sValidateOnBack = true;
+                this._update(oEvent);
+            }
+        },
+        /*
         _update: async function (oEvent) {
             var that = this;
             var oViewObj = this.oReceptMaterialsHeader;
@@ -2101,6 +2334,62 @@ sap.ui.define([
             //    sap.ui.core.BusyIndicator.hide();
             //    return { error: error.message };
             //}
+        },
+        */
+        // Nuevo código sesiones
+        _update: async function (oEvent) {
+            var that = this;
+            var oViewObj = this.oReceptMaterialsHeader;
+            var oPayload = this._getPayloadUpdate(oViewObj);
+            var url = `${host}/MaterialDocument/${oViewObj.MBLRN}`;
+            let response = await fetch(url, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(oPayload)
+            });
+            let responseData = await response.json();
+            if (!response.ok) {
+                sap.ui.core.BusyIndicator.hide();
+                var sMsg = "";
+                if (responseData.mensaje) {
+                    sMsg = responseData.mensaje;
+                }
+                if (responseData.error) {
+                    sMsg = responseData.error;
+                }
+                MessageBox.error(sMsg);
+                return responseData;
+            }
+            if (response.status === 200) {
+                //upload images
+                this.updateScheduleLineQuantity();
+                this.onUploadPhotos(oViewObj.MBLRN);
+                this.onDeletePhotos(); //delete
+                sap.ui.core.BusyIndicator.hide();
+                var smg1 = oBuni18n.getText("msUpdated");
+                smg1 = smg1 + " " + oViewObj.MBLRN;
+
+                // --- Liberar sesión y limpiar intervalo aquí ---
+                try {
+                    if (this._sessionInterval) {
+                        clearInterval(this._sessionInterval);
+                        this._sessionInterval = null;
+                    }
+                    if (oViewObj && oViewObj.MBLRN) {
+                        await Services.DeleteSession(oViewObj.MBLRN);
+                    }
+                } catch (e) {
+                    // Puedes loguear o ignorar el error
+                }
+                // --- Fin liberación sesión ---
+
+                MessageBox.success(smg1, {
+                    onClose: function () {
+                        that.onCancelEdit();
+                    }
+                });
+            }
+            return responseData;
         },
         ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -2695,7 +2984,7 @@ sap.ui.define([
             */
             this._removeSpecialsSelections(oEvent.getParameter("selectAll"));
         },
-
+        /*
         onCancelEdit: function (oEvent) {
             let localStatus = oEditstatus;
             this.onEnableFollow(false);
@@ -2718,6 +3007,45 @@ sap.ui.define([
             }
 
         },
+        */
+        // Nuevo código sesiones
+        onCancelEdit: async function (oEvent) {
+            // 1. Libera sesión y limpia intervalo si aplica
+            if (this._sessionInterval) {
+                clearInterval(this._sessionInterval);
+                this._sessionInterval = null;
+            }
+            try {
+                const oModel = this.getView().getModel("serviceModel");
+                const oDoc = oModel.getProperty("/ScheduleLine") || {};
+                const sDocId = oDoc.EBELN || this.sObjMBLRN || sObjectId;
+                if (sDocId) {
+                    await Services.DeleteSession(sDocId);
+                }
+            } catch (e) {
+                // Si ocurre error al liberar sesión, puedes loguear o ignorar
+                // console.error("Error liberando sesión:", e);
+            }
+
+            let localStatus = oEditstatus;
+            this.onEnableFollow(false);
+            this._setEditEnabledLabels(false);
+
+            var aGeneralData = oModel.getProperty("/ScheduleLine/Items");
+            if (aGeneralData === undefined) {
+                aGeneralData = [];
+            }
+
+            if ((smodeId === "r") && sValidateOnBack === true) {
+                this.onNavBack();
+            } else if ((smodeId === "c" || smodeId === "a") && aGeneralData.length !== 0 && (sValidateOnBack === false)) {
+                this.showSaveDialogBeforeBack();
+            } else if ((smodeId === "r") && localStatus === true) {
+                this.showSaveDialogBeforeBack();
+            } else {
+                this.onNavBack();
+            }
+        },
         updateDataCountRanges: async function (url, data) {
             try {
                 const response = await fetch(url, {
@@ -2736,7 +3064,7 @@ sap.ui.define([
                 console.error('Error updating data Project ranges :', error);
             }
         },
-
+        /* 
         onNavBack: function () {
             BusyIndicator.show(0);
             var oEventBus = sap.ui.getCore().getEventBus();
@@ -2745,6 +3073,35 @@ sap.ui.define([
             oRouter.navTo("Main", {}, true);
             history.go(-1);
         },
+        */
+        // Nuevo código sesiones
+        onNavBack: async function () {
+            try {
+                // Limpia el intervalo de sesión si existe
+                if (this._sessionInterval) {
+                    clearInterval(this._sessionInterval);
+                    this._sessionInterval = null;
+                }
+                // Libera el lock de sesión utilizando el EBELN del documento actual
+                const oModel = this.getView().getModel("serviceModel");
+                const oDoc = oModel.getProperty("/ScheduleLine") || {};
+                const sDocId = oDoc.EBELN || this.sObjMBLRN || sObjectId;
+                if (sDocId) {
+                    await Services.DeleteSession(sDocId);
+                }
+            } catch (e) {
+                // Puedes loguear el error si lo deseas
+                // console.error("Error liberando sesión:", e);
+            }
+
+            sap.ui.core.BusyIndicator.show(0);
+            var oEventBus = sap.ui.getCore().getEventBus();
+            oEventBus.publish("MainChannel", "onInitialMainPage");
+            const oRouter = sap.ui.core.UIComponent.getRouterFor(this);
+            oRouter.navTo("Main", {}, true);
+            history.go(-1);
+        },
+
 
         openValueHelpDialog: function (sFragmentName, oEvent, sDialogId) {
             Fragment.load({

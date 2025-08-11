@@ -445,6 +445,13 @@
 				
                 <Button id="idBtnSave" text="{i18n>save}" press="_create" icon="sap-icon://save" type="Accept" visible="false" enabled="{globalModel>/enabled}" />
                 <Button id="idBtnCancel" text="{i18n>cancel}" press="onCancelEdit" icon="sap-icon://cancel" type="Reject" visible="false" enabled="{globalModel>/enabled}" />
+                <m:MessageStrip
+                    id="idSessionMessageStrip"
+                    text="{globalModel>/messageStripText}"
+                    showIcon="true"
+                    customIcon="sap-icon://locked"
+                    visible="{= !!${globalModel>/messageStripText} }"
+                />
 			</OverflowToolbar>
 	</ux:footer>
     
